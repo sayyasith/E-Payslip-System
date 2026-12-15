@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>บริษัท เอบีซี กรุ๊ป (ABC GROUP) - ລະບົບເບິ່ງສະລິບເງິນເດືອນ (E-Payslip)</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- SheetJS (xlsx) ສຳລັບອ່ານ ແລະ ສ້າງໄຟລ໌ Excel (.xlsx, .xls, .csv) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+  <!-- Google Fonts: Noto Sans Lao, Noto Sans Thai & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Lao:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans Lao"', '"Noto Sans Thai"', '"Inter"', 'sans-serif'],
+            mono: ['"Inter"', 'monospace']
+          },
+          colors: {
+            brand: {
+              red: '#F50000',
+              darkred: '#CC0000',
+              yellow: '#FFD600',
+              charcoal: '#1F2937'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Noto Sans Lao', 'Noto Sans Thai', 'Inter', sans-serif;
+      background-color: #FFF8F8;
+      color: #1F2937;
+    }
+
+    /* ການຕັ້ງຄ່າສຳລັບການພິມ ຫຼື Save ເປັນ PDF */
+    @media print {
+      body {
+        background-color: #FFFFFF !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      .print-container {
+        box-shadow: none !important;
+        border: 1px solid #CBD5E1 !important;
+        margin: 0 !important;
+        padding: 16px !important;
+        max-width: 100% !important;
+      }
+      .watermark-print {
+        position: fixed;
+        top: 45%;
+        left: 50%;
+        transform: translate(-50%, -50%) rotate(-30deg);
+        font-size: 2.5rem;
+        font-weight: 800;
+        color: rgba(245, 0, 0, 0.08);
+        pointer-events: none;
+        z-index: 50;
+        white-space: nowrap;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Watermark ສຳລັບຕອນພິມ PDF -->
+  <div id="printWatermark" class="hidden print-only watermark-print">บริษัท เอบีซี กรุ๊ป CONFIDENTIAL</div>
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-[#F50000] text-white shadow-lg sticky top-0 z-40 no-print border-b-4 border-[#FFD600]">
+    <div class="max-w-5xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="font-extrabold text-lg sm:text-xl tracking-wide leading-tight text-white">บริษัท เอบีซี กรุ๊ป</h1>
+          <span class="hidden sm:inline-block text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-[#FFD600] text-[#CC0000] tracking-widest">
+            ABC GROUP CO., LTD.
+          </span>
+        </div>
+        <p class="text-xs text-yellow-200 font-medium mt-0.5">ລະບົບແຈ້ງເງິນເດືອນອອນລາຍ (E-Payslip)</p>
+      </div>
+
+      <!-- Mode Switcher -->
+      <div class="flex bg-[#B80000] p-1 rounded-xl border border-[#FFD600]/40">
+        <button type="button" id="tabEmployeeBtn" onclick="switchPortal('employee')"
+          class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition-all bg-[#FFD600] text-[#B80000] shadow cursor-pointer">
+          👤 ໜ້າພະນັກງານ
+        </button>
+        <button type="button" id="tabHrBtn" onclick="switchPortal('hr')"
+          class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-white hover:text-[#FFD600] cursor-pointer">
+          📊 ຝ່າຍ HR (ອັບໂຫຼດ Excel)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Notification Toast (ແຈ້ງເຕືອນແທນ alert) -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 no-print">
+    <div id="toastContent" class="px-5 py-3.5 rounded-2xl shadow-xl text-white font-medium text-sm flex items-center gap-3">
+      <span id="toastIcon">✅</span>
+      <span id="toastMessage">ສຳເລັດ</span>
+    </div>
+  </div>
+
+  <!-- Main Content Area -->
+  <main class="flex-grow max-w-5xl w-full mx-auto px-4 py-6">
+
+    <!-- ========================================================= -->
+    <!-- PORTAL 1: EMPLOYEE PORTAL (ໜ້າສຳລັບພະນັກງານ)             -->
+    <!-- ========================================================= -->
+    <section id="employeePortal">
+
+      <!-- 1.1 ໜ້າຈໍເຂົ້າສູ່ລະບົບ (Login Screen) -->
+      <div id="loginView" class="max-w-lg mx-auto mt-2 sm:mt-6">
+        <div class="bg-white rounded-3xl shadow-xl border-2 border-red-100 overflow-hidden">
+          <div class="bg-[#F50000] p-6 text-white text-center border-b-4 border-[#FFD600]">
+            <p class="text-xs font-extrabold tracking-[0.2em] uppercase text-[#FFD600] mb-1">ABC GROUP CO., LTD.</p>
+            <h2 class="text-2xl font-extrabold text-white mb-1">บริษัท เอบีซี กรุ๊ป</h2>
+            <p class="text-sm font-bold text-yellow-100">ເຂົ້າສູ່ລະບົບເບິ່ງເງິນເດືອນ (E-Payslip)</p>
+            <p class="text-xs text-red-100 mt-1">ປ້ອນລະຫັດພະນັກງານ ແລະ PIN ເພື່ອກວດສອບສະລິບເງິນເດືອນ</p>
+          </div>
+
+          <form id="loginForm" onsubmit="handleLogin(event)" class="p-6 space-y-4">
+            <div>
+              <label for="empNoInput" class="block text-sm font-bold text-gray-800 mb-1">
+                ລະຫັດພະນັກງານ / Emp No
+              </label>
+              <input type="text" id="empNoInput" required placeholder="ຕົວຢ່າງ: K2607008"
+                class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#F50000] focus:border-[#F50000] outline-none uppercase font-mono font-bold text-gray-900 transition" />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="pinInput" class="block text-sm font-bold text-gray-800">
+                  ລະຫັດຜ່ານ / PIN
+                </label>
+                <span class="text-xs font-bold text-[#CC0000] bg-amber-100 px-2 py-0.5 rounded-md">
+                  PIN ເລີ່ມຕົ້ນ: 123456
+                </span>
+              </div>
+              <input type="password" id="pinInput" placeholder="123456 (ຫຼື ປ່ອຍວ່າງເພື່ອທົດລອງ)" maxlength="12"
+                class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#F50000] focus:border-[#F50000] outline-none font-mono text-base tracking-widest transition" />
+            </div>
+
+            <!-- ກ່ອງແຈ້ງເຕືອນຂໍ້ຜິດພາດ -->
+            <div id="loginError" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+              <span>⚠️</span>
+              <span id="loginErrorText">ບໍ່ພົບລະຫັດພະນັກງານນີ້ ຫຼື ລະຫັດ PIN ບໍ່ຖືກຕ້ອງ!</span>
+            </div>
+
+            <button type="submit"
+              class="w-full py-3.5 rounded-xl bg-[#F50000] hover:bg-[#CC0000] text-white font-extrabold text-base shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
+              <span>🔓 ເຂົ້າສູ່ລະບົບເບິ່ງສະລິບເງິນເດືອນ</span>
+            </button>
+          </form>
+
+          <!-- ບັດທົດລອງເຂົ້າລະບົບ 1 ຄລິກ (1-Click Demo Login Cards ສຳລັບ 5 ຄົນ) -->
+          <div class="bg-amber-50/80 px-5 py-4 border-t border-red-100">
+            <div class="flex items-center justify-between mb-2.5">
+              <p class="text-xs font-extrabold text-gray-800">⚡ ກົດເລືອກບັນຊີຕົວຢ່າງ 5 ຄົນ (ເຂົ້າເບິ່ງສະລິບທັນທີ):</p>
+            </div>
+            <div class="grid grid-cols-1 gap-2">
+              <button type="button" onclick="quickDemoLogin('K2607008')"
+                class="w-full text-left p-2.5 rounded-xl bg-white hover:bg-[#FFD600]/30 border border-red-200 hover:border-[#F50000] transition flex items-center justify-between gap-2 cursor-pointer shadow-xs">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono font-extrabold text-xs px-2 py-0.5 rounded bg-[#F50000] text-white">K2607008</span>
+                    <span class="font-bold text-xs text-gray-900">SAYYASITH DOUANGYEUNYONG</span>
+                  </div>
+                  <p class="text-[11px] text-gray-500 mt-0.5">ABC GROUP HR • ພື້ນຖານ 10,000,000 ກີບ</p>
+                </div>
+                <span class="text-xs font-extrabold text-[#CC0000] shrink-0">ເຂົ້າເບິ່ງ →</span>
+              </button>
+
+              <button type="button" onclick="quickDemoLogin('K2607009')"
+                class="w-full text-left p-2.5 rounded-xl bg-white hover:bg-[#FFD600]/30 border border-gray-200 hover:border-[#F50000] transition flex items-center justify-between gap-2 cursor-pointer shadow-xs">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono font-extrabold text-xs px-2 py-0.5 rounded bg-gray-800 text-white">K2607009</span>
+                    <span class="font-bold text-xs text-gray-900">SOUKPHASONE CHANTHAVONG</span>
+                  </div>
+                  <p class="text-[11px] text-gray-500 mt-0.5">ABC GROUP SALES • ພື້ນຖານ 6,500,000 ກີບ</p>
+                </div>
+                <span class="text-xs font-extrabold text-[#CC0000] shrink-0">ເຂົ້າເບິ່ງ →</span>
+              </button>
+
+              <button type="button" onclick="quickDemoLogin('K2607010')"
+                class="w-full text-left p-2.5 rounded-xl bg-white hover:bg-[#FFD600]/30 border border-gray-200 hover:border-[#F50000] transition flex items-center justify-between gap-2 cursor-pointer shadow-xs">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono font-extrabold text-xs px-2 py-0.5 rounded bg-gray-800 text-white">K2607010</span>
+                    <span class="font-bold text-xs text-gray-900">KHAMLA PHOMMAVONG</span>
+                  </div>
+                  <p class="text-[11px] text-gray-500 mt-0.5">ABC GROUP IT • ພື້ນຖານ 8,000,000 ກີບ</p>
+                </div>
+                <span class="text-xs font-extrabold text-[#CC0000] shrink-0">ເຂົ້າເບິ່ງ →</span>
+              </button>
+
+              <button type="button" onclick="quickDemoLogin('K2607011')"
+                class="w-full text-left p-2.5 rounded-xl bg-white hover:bg-[#FFD600]/30 border border-gray-200 hover:border-[#F50000] transition flex items-center justify-between gap-2 cursor-pointer shadow-xs">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono font-extrabold text-xs px-2 py-0.5 rounded bg-gray-800 text-white">K2607011</span>
+                    <span class="font-bold text-xs text-gray-900">VILAYPHONE KEOMANY</span>
+                  </div>
+                  <p class="text-[11px] text-gray-500 mt-0.5">ABC GROUP FINANCE • ພື້ນຖານ 7,200,000 ກີບ</p>
+                </div>
+                <span class="text-xs font-extrabold text-[#CC0000] shrink-0">ເຂົ້າເບິ່ງ →</span>
+              </button>
+
+              <button type="button" onclick="quickDemoLogin('K2607012')"
+                class="w-full text-left p-2.5 rounded-xl bg-white hover:bg-[#FFD600]/30 border border-gray-200 hover:border-[#F50000] transition flex items-center justify-between gap-2 cursor-pointer shadow-xs">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono font-extrabold text-xs px-2 py-0.5 rounded bg-gray-800 text-white">K2607012</span>
+                    <span class="font-bold text-xs text-gray-900">BOUNMY XAYYAVONG</span>
+                  </div>
+                  <p class="text-[11px] text-gray-500 mt-0.5">ABC GROUP LOGISTICS • ພື້ນຖານ 5,800,000 ກີບ</p>
+                </div>
+                <span class="text-xs font-extrabold text-[#CC0000] shrink-0">ເຂົ້າເບິ່ງ →</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1.2 ໜ້າສະແດງສະລິບເງິນເດືອນ (Salary Slip Dashboard) -->
+      <div id="slipView" class="hidden space-y-5">
+
+        <!-- ແຖບຄວບຄຸມດ້ານເທິງ (ເລືອກເດືອນ, ປ່ຽນລະຫັດ, ພິມ PDF, ອອກຈາກລະບົບ) -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-red-100 flex flex-wrap items-center justify-between gap-3 no-print">
+          <div class="flex items-center gap-2">
+            <label for="periodSelect" class="text-sm font-bold text-gray-800">ງວດເງິນເດືອນ:</label>
+            <select id="periodSelect" onchange="renderSlipDetails()"
+              class="px-3.5 py-2 rounded-xl border border-red-200 bg-red-50/40 font-mono font-bold text-[#CC0000] text-sm focus:ring-2 focus:ring-[#F50000] outline-none">
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="openPinModal()"
+              class="px-3.5 py-2 rounded-xl border border-gray-300 hover:bg-gray-50 text-gray-800 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer">
+              🔑 ປ່ຽນ PIN
+            </button>
+            <button type="button" onclick="printPayslip()"
+              class="px-4 py-2 rounded-xl bg-[#F50000] hover:bg-[#CC0000] text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+              🖨️ ພິມ / Save PDF
+            </button>
+            <button type="button" onclick="logout()"
+              class="px-3.5 py-2 rounded-xl bg-[#FFD600] hover:bg-yellow-300 text-[#B80000] text-xs sm:text-sm font-extrabold transition cursor-pointer">
+              ← ກັບໜ້າ Login
+            </button>
+          </div>
+        </div>
+
+        <!-- ຕົວໃບສະລິບເງິນເດືອນ (Printable Payslip Card) -->
+        <div class="bg-white rounded-3xl shadow-md border-2 border-red-100 overflow-hidden print-container">
+
+          <!-- ຫົວໃບສະລິບ -->
+          <div class="bg-[#F50000] text-white p-6 border-b-4 border-[#FFD600]">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/25 pb-5">
+              <div>
+                <div class="flex flex-wrap items-center gap-2 mb-1">
+                  <span class="inline-block px-2.5 py-0.5 rounded-md bg-[#FFD600] text-[#B80000] text-xs font-extrabold tracking-wider">
+                    บริษัท เอบีซี กรุ๊ป
+                  </span>
+                  <span class="text-xs font-bold text-yellow-200 tracking-wider">ABC GROUP CO., LTD.</span>
+                </div>
+                <h2 class="text-xl sm:text-2xl font-extrabold">ໃບແຈ້ງເງິນເດືອນ / SALARY SLIP</h2>
+              </div>
+              <div class="sm:text-right">
+                <p class="text-xs text-red-100">ເງິນເດືອນ / Salary</p>
+                <p id="slipPeriodBadge" class="text-2xl font-mono font-extrabold text-[#FFD600]">202611</p>
+              </div>
+            </div>
+
+            <!-- ຂໍ້ມູນພະນັກງານ -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 text-sm">
+              <div class="bg-[#CC0000]/70 rounded-2xl p-3.5 border border-[#FFD600]/30">
+                <p class="text-xs text-yellow-200">ລະຫັດພະນັກງານ / Emp No</p>
+                <p id="dispEmpNo" class="font-mono font-bold text-base sm:text-lg mt-0.5 text-white">K2607008</p>
+              </div>
+              <div class="bg-[#CC0000]/70 rounded-2xl p-3.5 border border-[#FFD600]/30">
+                <p class="text-xs text-yellow-200">ຊື່ / Name</p>
+                <p id="dispName" class="font-bold text-base sm:text-lg mt-0.5 text-white">SAYYASITH DOUANGYEUNYONG</p>
+              </div>
+              <div class="bg-[#CC0000]/70 rounded-2xl p-3.5 border border-[#FFD600]/30">
+                <p class="text-xs text-yellow-200">ພະແນກ / Dept</p>
+                <p id="dispDept" class="font-bold text-base sm:text-lg mt-0.5 text-white">ABC GROUP HR</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- ຍອດເງິນສຸດທິທີ່ໄດ້ຮັບ (Net Salary Highlight) & ຂໍ້ມູນວັນພັກ -->
+          <div class="p-6 bg-gradient-to-b from-amber-50/70 to-white border-b border-red-100">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div class="bg-[#F50000] text-white px-5 py-4 rounded-2xl shadow-md border-l-8 border-[#FFD600] flex-grow">
+                <p class="text-xs font-bold text-[#FFD600] uppercase tracking-wider">
+                  ລວມທັງຫມົດທີ່ຕ້ອງໄດ້ຮັບ ( A - B )
+                </p>
+                <div class="flex items-baseline gap-2 mt-1">
+                  <span id="dispNetSalary" class="text-3xl sm:text-4xl font-mono font-extrabold text-white tracking-tight">
+                    11,950,000
+                  </span>
+                  <span class="text-sm font-bold text-[#FFD600]">ກີບ (LAK)</span>
+                </div>
+              </div>
+
+              <!-- ສະຫຼຸບວັນພັກ -->
+              <div class="grid grid-cols-3 gap-2 bg-white p-3.5 rounded-2xl border-2 border-amber-200 shadow-xs shrink-0">
+                <div class="text-center px-2">
+                  <p class="text-[11px] text-gray-600 font-semibold">ວັນພັກ<br>Holiday</p>
+                  <p id="dispHoliday" class="font-mono font-extrabold text-base text-gray-900 mt-0.5">12</p>
+                </div>
+                <div class="text-center px-2 border-x border-amber-200">
+                  <p class="text-[11px] text-gray-600 font-semibold">ວັນພັກທີໃຊ້<br>Holiday Used</p>
+                  <p id="dispHolidayUsed" class="font-mono font-extrabold text-base text-[#F50000] mt-0.5">2</p>
+                </div>
+                <div class="text-center px-2">
+                  <p class="text-[11px] text-gray-600 font-semibold">ວັນພັກທີເຫລືອ<br>Holiday Remian</p>
+                  <p id="dispHolidayRemain" class="font-mono font-extrabold text-base text-emerald-600 mt-0.5">10</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ປຸ່ມສະຫຼັບການສະແດງລາຍການທີ່ເປັນ 0 -->
+          <div class="px-6 pt-5 flex flex-wrap items-center justify-between gap-2 no-print">
+            <p class="text-xs text-gray-500">ລາຍລະອຽດການຄິດໄລ່ເງິນເດືອນ (38 ລາຍການມາດຕະຖານ)</p>
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-amber-50 border border-amber-200 px-3.5 py-1.5 rounded-xl hover:bg-amber-100/70 transition">
+              <input type="checkbox" id="hideZeroToggle" checked onchange="renderSlipDetails()"
+                class="w-4 h-4 accent-[#F50000] rounded cursor-pointer" />
+              <span class="text-xs font-bold text-gray-800">ເຊື່ອງລາຍການທີ່ເປັນ 0 (ສະແດງສະເພາະຍອດເຄື່ອນໄຫວ)</span>
+            </label>
+          </div>
+
+          <!-- ຕາຕະລາງ ລາຍຮັບ (A) ແລະ ລາຍຫັກ (B) -->
+          <div class="p-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+            <!-- ຝັ່ງຊ້າຍ: ລາຍຮັບ (Earnings - A) -->
+            <div class="border border-emerald-200 rounded-2xl overflow-hidden flex flex-col">
+              <div class="bg-emerald-600 text-white px-4 py-3 flex items-center justify-between">
+                <h3 class="font-bold text-sm sm:text-base">1. ລາຍຮັບ (Earnings)</h3>
+                <span class="text-xs bg-white/20 px-2 py-0.5 rounded font-semibold">ໝວດ A</span>
+              </div>
+
+              <div id="earningsList" class="divide-y divide-gray-100 flex-grow bg-white">
+                <!-- ລາຍການຈະຖືກສ້າງດ້ວຍ JavaScript -->
+              </div>
+
+              <div class="bg-emerald-50 px-4 py-3.5 border-t border-emerald-200 flex items-center justify-between">
+                <span class="font-bold text-sm text-emerald-900">ລວມເງີນເດືອນ(A)</span>
+                <span id="dispTotalA" class="font-mono font-extrabold text-lg text-emerald-700">12,500,000</span>
+              </div>
+            </div>
+
+            <!-- ຝັ່ງຂວາ: ລາຍຫັກ (Deductions - B) -->
+            <div class="border border-rose-200 rounded-2xl overflow-hidden flex flex-col">
+              <div class="bg-rose-600 text-white px-4 py-3 flex items-center justify-between">
+                <h3 class="font-bold text-sm sm:text-base">2. ລາຍຫັກ ແລະ ໜີ້ສິນ (Deductions)</h3>
+                <span class="text-xs bg-white/20 px-2 py-0.5 rounded font-semibold">ໝວດ B</span>
+              </div>
+
+              <div id="deductionsList" class="divide-y divide-gray-100 flex-grow bg-white">
+                <!-- ລາຍການຈະຖືກສ້າງດ້ວຍ JavaScript -->
+              </div>
+
+              <div class="bg-rose-50 px-4 py-3.5 border-t border-rose-200 flex items-center justify-between">
+                <span class="font-bold text-sm text-rose-900">ລວມ(B)</span>
+                <span id="dispTotalB" class="font-mono font-extrabold text-lg text-rose-700">550,000</span>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- ໝາຍເຫດທ້າຍສະລິບ -->
+          <div class="px-6 py-4 bg-gray-50 border-t border-gray-200 text-xs text-gray-500 flex flex-col sm:flex-row justify-between gap-2">
+            <p>* ເອກະສານສະບັບນີ້ອອກໂດຍລະບົບອັດຕະໂນມັດຂອງ บริษัท เอบีซี กรุ๊ป (ABC GROUP CO., LTD.).</p>
+            <p id="printTimestamp" class="font-mono text-gray-400"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- PORTAL 2: HR ADMIN PORTAL (ໜ້າຝ່າຍ HR ອັບໂຫຼດຂໍ້ມູນ)       -->
+    <!-- ========================================================= -->
+    <section id="hrPortal" class="hidden space-y-6">
+
+      <!-- ຫົວຂໍ້ໜ້າ HR -->
+      <div class="bg-white rounded-3xl p-6 shadow-sm border-2 border-red-100">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <span class="inline-block px-3 py-1 rounded-full bg-[#FFD600] text-[#B80000] text-xs font-extrabold mb-2">
+              บริษัท เอบีซี กรุ๊ป • HR ADMIN & ERP INTEGRATION
+            </span>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-[#CC0000]">
+              ຈັດການຂໍ້ມູນເງິນເດືອນພະນັກງານ (Import Excel / CSV)
+            </h2>
+            <p class="text-sm text-gray-600 mt-1">
+              ສຳລັບຝ່າຍ HR ນຳເຂົ້າຂໍ້ມູນເງິນເດືອນພະນັກງານຫຼາຍພັນຄົນຈາກລະບົບ ERP ຜ່ານໄຟລ໌ Excel (.xlsx, .csv)
+            </p>
+          </div>
+
+          <button type="button" onclick="downloadSampleExcel()"
+            class="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2 shrink-0 cursor-pointer">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            ດາວໂຫຼດໄຟລ໌ຕົວຢ່າງ (.xlsx)
+          </button>
+        </div>
+
+        <!-- ກ່ອງອັບໂຫຼດໄຟລ໌ (Upload Dropzone) -->
+        <div class="mt-6">
+          <label for="excelFileInput"
+            class="border-2 border-dashed border-[#F50000]/50 hover:border-[#F50000] bg-red-50/40 hover:bg-amber-50/50 rounded-3xl p-8 text-center block cursor-pointer transition">
+            <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-[#F50000] text-[#FFD600] flex items-center justify-center shadow border-2 border-[#FFD600]">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+            </div>
+            <p class="text-base font-extrabold text-[#CC0000]">ກົດເພື່ອເລືອກໄຟລ໌ Excel ຫຼື ລາກໄຟລ໌ມາວາງບ່ອນນີ້</p>
+            <p class="text-xs text-gray-500 mt-1">ຮອງຮັບໄຟລ໌ .xlsx, .xls, .csv ທີ່ Export ຈາກ ERP (ຮອງຮັບຂໍ້ມູນໄດ້ຫຼາຍພັນລາຍການ)</p>
+            <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" onchange="handleFileUpload(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- ຕາຕະລາງສະແດງຂໍ້ມູນທີ່ຢູ່ໃນລະບົບປັດຈຸບັນ -->
+      <div class="bg-white rounded-3xl shadow-sm border-2 border-red-100 overflow-hidden">
+        <div class="px-6 py-4 border-b border-red-100 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-extrabold text-[#CC0000] text-base">ລາຍຊື່ຂໍ້ມູນເງິນເດືອນໃນລະບົບປັດຈຸບັນ (ຕົວຢ່າງ 5 ຄົນ)</h3>
+            <p class="text-xs text-gray-500">ກົດປຸ່ມ "ເບິ່ງສະລິບ" ໃນແຕ່ລະແຖວເພື່ອກວດສອບໜ້າຕາສະລິບຂອງພະນັກງານຄົນນັ້ນໄດ້ທັນທີ</p>
+          </div>
+          <span id="totalRecordsBadge" class="px-3 py-1 rounded-full bg-[#FFD600] text-[#B80000] font-extrabold text-xs">
+            ທັງໝົດ: 6 ລາຍການ
+          </span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-red-50 border-b border-red-100 text-gray-800 text-xs">
+                <th class="py-3 px-4 font-bold">ງວດ (Salary)</th>
+                <th class="py-3 px-4 font-bold">ລະຫັດ (Emp No)</th>
+                <th class="py-3 px-4 font-bold">ຊື່ (Name)</th>
+                <th class="py-3 px-4 font-bold">ພະແນກ (Dept)</th>
+                <th class="py-3 px-4 font-bold text-right">ລວມ(A)</th>
+                <th class="py-3 px-4 font-bold text-right">ລວມ(B)</th>
+                <th class="py-3 px-4 font-bold text-right">ສຸດທິ (A-B)</th>
+                <th class="py-3 px-4 font-bold text-center">ຈັດການ</th>
+              </tr>
+            </thead>
+            <tbody id="hrTableBody" class="divide-y divide-gray-100">
+              <!-- ຂໍ້ມູນຕາຕະລາງຈະຖືກສ້າງດ້ວຍ JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Modal ສຳລັບປ່ຽນລະຫັດ PIN -->
+  <div id="pinModal" class="fixed inset-0 bg-gray-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border-2 border-red-100">
+      <h3 class="text-lg font-extrabold text-[#CC0000]">🔑 ປ່ຽນລະຫັດ PIN ສ່ວນຕົວ</h3>
+      <p class="text-xs text-gray-500 mt-1">ຕັ້ງລະຫັດ PIN ໃໝ່ (4-6 ໂຕເລກ) ເພື່ອຄວາມປອດໄພຂອງຂໍ້ມູນເງິນເດືອນທ່ານ</p>
+
+      <form onsubmit="handleChangePin(event)" class="mt-4 space-y-3">
+        <div>
+          <label for="newPinInput" class="block text-xs font-bold text-gray-700 mb-1">ລະຫັດ PIN ໃໝ່</label>
+          <input type="password" id="newPinInput" required minlength="4" maxlength="12" placeholder="ປ້ອນລະຫັດໃໝ່"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 font-mono outline-none focus:border-[#F50000]" />
+        </div>
+        <div>
+          <label for="confirmPinInput" class="block text-xs font-bold text-gray-700 mb-1">ຢືນຢັນລະຫັດ PIN ໃໝ່</label>
+          <input type="password" id="confirmPinInput" required minlength="4" maxlength="12" placeholder="ປ້ອນລະຫັດໃໝ່ອີກຄັ້ງ"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 font-mono outline-none focus:border-[#F50000]" />
+        </div>
+        <div class="flex justify-end gap-2 pt-3">
+          <button type="button" onclick="closePinModal()"
+            class="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold cursor-pointer">
+            ຍົກເລີກ
+          </button>
+          <button type="submit"
+            class="px-4 py-2 rounded-xl bg-[#F50000] hover:bg-[#CC0000] text-white text-sm font-bold cursor-pointer">
+            ບັນທຶກລະຫັດໃໝ່
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- JavaScript Logic -->
+  <script>
+    // =========================================================================
+    // 1. ໂຄງສ້າງຄໍລຳ ລາຍຮັບ (A) ແລະ ລາຍຫັກ (B) ຕາມມາດຕະຖານ บริษัท เอบีซี กรุ๊ป
+    // =========================================================================
+    const EARNING_FIELDS = [
+      { key: 'salary_basic', label: 'ເງິນເດືອນພື້ນຖານ/Salary Basic' },
+      { key: 'position', label: 'ເງິນຕຳແໜ່ງ/Position' },
+      { key: 'ot_30mn', label: 'ລ່ວງເວລາ30ນາທີ/OverTime 30mn' },
+      { key: 'special_money', label: 'ເງິນພິເສດ/Secial Money' },
+      { key: 'ot_money', label: 'ເງິນລ່ວງເວລາ/Over Time Money' },
+      { key: 'posting_money', label: 'ເງິນອຸດໜູນ/Posting Money' },
+      { key: 'professional_money', label: 'ເງິນຊ່ຽວຊານ/Professional Money' },
+      { key: 'technic_money', label: 'ເງິນເຕັກນິກ/Technic Money' },
+      { key: 'chemical_money', label: 'ເງິນເຄມີ/Chemical Money' },
+      { key: 'deligence', label: 'ເງິນຂະຫຍັນ/Deligence' },
+      { key: 'others', label: 'ອື່ນໆ/Others' },
+      { key: 'others1', label: 'ອື່ນໆ1/Others1' }
+    ];
+
+    const DEDUCTION_FIELDS = [
+      { key: 'absence_money', label: 'ຫັກເງິນຂາດການ/Absence Money' },
+      { key: 'social_security', label: 'ຫັກຄ່າປະກັນສັງຄົມ/Social Security' },
+      { key: 'tax', label: 'ອາກອນ/TAX' },
+      { key: 'credit_car_kdc', label: 'ໜີລົດໃຫຍ່/Credit Car/KDC' },
+      { key: 'credit_electric', label: 'ໜີ້ເຄ່ອງໄຟຟ້າ/Credit Electric' },
+      { key: 'credit_fund', label: 'ເງິນກອງທຶນ/Credit Fund' },
+      { key: 'credit_lxl', label: 'ໜີ້ລ້ານຊ້າງ/Credit LXL' },
+      { key: 'credit_ifurniture', label: 'ໜີ້ໄອເຟີນິເຈີ້/Credit I-Furniture' },
+      { key: 'credit_klm', label: 'ໜີ້ລົດມິດຊູ/Credit KLM' },
+      { key: 'adv', label: 'ໜີ້ອື່ນໆ/ADV' },
+      { key: 'lao_union', label: 'ກຳມະບານ/Lao Union' },
+      { key: 'credit_kpz', label: 'ໜີ້ເຄພາຊ່າ KPZ' },
+      { key: 'credit_as', label: 'ໜີ້ເອເອສ/AS' },
+      { key: 'credit_gms', label: 'ໜີ້ຈີເອັມເອສ/GMS' },
+      { key: 'credit_bmw', label: 'ໜີ້ບີເອັມ/BMW' },
+      { key: 'credit_irm', label: 'ໜີ້ໄອອາເອັມ/IRM' }
+    ];
+
+    // =========================================================================
+    // 2. ຖານຂໍ້ມູນຈຳລອງ (Mock Database) ຕົວຢ່າງ 5 ຄົນ ໃນ บริษัท เอบีซี กรุ๊ป
+    // =========================================================================
+    const employeePins = {
+      'K2607008': '123456',
+      'K2607009': '123456',
+      'K2607010': '123456',
+      'K2607011': '123456',
+      'K2607012': '123456'
+    };
+
+    let salaryDatabase = [
+      {
+        emp_no: 'K2607008',
+        name: 'SAYYASITH DOUANGYEUNYONG',
+        dept: 'ABC GROUP HR',
+        period: '202611',
+        holiday: 12,
+        holiday_used: 2,
+        holiday_remain: 10,
+        salary_basic: 10000000,
+        position: 1500000,
+        ot_30mn: 0,
+        special_money: 0,
+        ot_money: 0,
+        posting_money: 0,
+        professional_money: 1000000,
+        technic_money: 0,
+        chemical_money: 0,
+        deligence: 0,
+        others: 0,
+        others1: 0,
+        total_a: 12500000,
+        absence_money: 0,
+        social_security: 0,
+        tax: 550000,
+        credit_car_kdc: 0,
+        credit_electric: 0,
+        credit_fund: 0,
+        credit_lxl: 0,
+        credit_ifurniture: 0,
+        credit_klm: 0,
+        adv: 0,
+        lao_union: 0,
+        credit_kpz: 0,
+        credit_as: 0,
+        credit_gms: 0,
+        credit_bmw: 0,
+        credit_irm: 0,
+        total_b: 550000,
+        net_salary: 11950000
+      },
+      {
+        emp_no: 'K2607008',
+        name: 'SAYYASITH DOUANGYEUNYONG',
+        dept: 'ABC GROUP HR',
+        period: '202610',
+        holiday: 12,
+        holiday_used: 1,
+        holiday_remain: 11,
+        salary_basic: 10000000,
+        position: 1500000,
+        ot_30mn: 0,
+        special_money: 300000,
+        ot_money: 0,
+        posting_money: 0,
+        professional_money: 1000000,
+        technic_money: 0,
+        chemical_money: 0,
+        deligence: 200000,
+        others: 0,
+        others1: 0,
+        total_a: 13000000,
+        absence_money: 0,
+        social_security: 0,
+        tax: 600000,
+        credit_car_kdc: 0,
+        credit_electric: 0,
+        credit_fund: 100000,
+        credit_lxl: 0,
+        credit_ifurniture: 0,
+        credit_klm: 0,
+        adv: 0,
+        lao_union: 0,
+        credit_kpz: 0,
+        credit_as: 0,
+        credit_gms: 0,
+        credit_bmw: 0,
+        credit_irm: 0,
+        total_b: 700000,
+        net_salary: 12300000
+      },
+      {
+        emp_no: 'K2607009',
+        name: 'SOUKPHASONE CHANTHAVONG',
+        dept: 'ABC GROUP SALES',
+        period: '202611',
+        holiday: 15,
+        holiday_used: 4,
+        holiday_remain: 11,
+        salary_basic: 6500000,
+        position: 1000000,
+        ot_30mn: 0,
+        special_money: 0,
+        ot_money: 850000,
+        posting_money: 0,
+        professional_money: 0,
+        technic_money: 0,
+        chemical_money: 0,
+        deligence: 300000,
+        others: 0,
+        others1: 0,
+        total_a: 8650000,
+        absence_money: 0,
+        social_security: 350000,
+        tax: 280000,
+        credit_car_kdc: 1200000,
+        credit_electric: 0,
+        credit_fund: 0,
+        credit_lxl: 0,
+        credit_ifurniture: 0,
+        credit_klm: 0,
+        adv: 0,
+        lao_union: 0,
+        credit_kpz: 0,
+        credit_as: 0,
+        credit_gms: 0,
+        credit_bmw: 0,
+        credit_irm: 0,
+        total_b: 1830000,
+        net_salary: 6820000
+      },
+      {
+        emp_no: 'K2607010',
+        name: 'KHAMLA PHOMMAVONG',
+        dept: 'ABC GROUP IT',
+        period: '202611',
+        holiday: 12,
+        holiday_used: 3,
+        holiday_remain: 9,
+        salary_basic: 8000000,
+        position: 1200000,
+        ot_30mn: 0,
+        special_money: 0,
+        ot_money: 0,
+        posting_money: 0,
+        professional_money: 0,
+        technic_money: 900000,
+        chemical_money: 0,
+        deligence: 0,
+        others: 0,
+        others1: 0,
+        total_a: 10100000,
+        absence_money: 0,
+        social_security: 400000,
+        tax: 410000,
+        credit_car_kdc: 0,
+        credit_electric: 450000,
+        credit_fund: 0,
+        credit_lxl: 0,
+        credit_ifurniture: 0,
+        credit_klm: 0,
+        adv: 0,
+        lao_union: 0,
+        credit_kpz: 0,
+        credit_as: 0,
+        credit_gms: 0,
+        credit_bmw: 0,
+        credit_irm: 0,
+        total_b: 1260000,
+        net_salary: 8840000
+      },
+      {
+        emp_no: 'K2607011',
+        name: 'VILAYPHONE KEOMANY',
+        dept: 'ABC GROUP FINANCE',
+        period: '202611',
+        holiday: 10,
+        holiday_used: 2,
+        holiday_remain: 8,
+        salary_basic: 7200000,
+        position: 800000,
+        ot_30mn: 0,
+        special_money: 0,
+        ot_money: 0,
+        posting_money: 500000,
+        professional_money: 0,
+        technic_money: 0,
+        chemical_money: 0,
+        deligence: 300000,
+        others: 0,
+        others1: 0,
+        total_a: 8800000,
+        absence_money: 240000,
+        social_security: 360000,
+        tax: 290000,
+        credit_car_kdc: 0,
+        credit_electric: 0,
+        credit_fund: 0,
+        credit_lxl: 600000,
+        credit_ifurniture: 0,
+        credit_klm: 0,
+        adv: 0,
+        lao_union: 0,
+        credit_kpz: 0,
+        credit_as: 0,
+        credit_gms: 0,
+        credit_bmw: 0,
+        credit_irm: 0,
+        total_b: 1490000,
+        net_salary: 7310000
+      },
+      {
+        emp_no: 'K2607012',
+        name: 'BOUNMY XAYYAVONG',
+        dept: 'ABC GROUP LOGISTICS',
+        period: '202611',
+        holiday: 12,
+        holiday_used: 0,
+        holiday_remain: 12,
+        salary_basic: 5800000,
+        position: 0,
+        ot_30mn: 420000,
+        special_money: 0,
+        ot_money: 680000,
+        posting_money: 0,
+        professional_money: 0,
+        technic_money: 750000,
+        chemical_money: 350000,
+        deligence: 0,
+        others: 0,
+        others1: 0,
+        total_a: 8000000,
+        absence_money: 0,
+        social_security: 320000,
+        tax: 210000,
+        credit_car_kdc: 0,
+        credit_electric: 0,
+        credit_fund: 0,
+        credit_lxl: 0,
+        credit_ifurniture: 0,
+        credit_klm: 0,
+        adv: 0,
+        lao_union: 50000,
+        credit_kpz: 300000,
+        credit_as: 0,
+        credit_gms: 0,
+        credit_bmw: 0,
+        credit_irm: 0,
+        total_b: 880000,
+        net_salary: 7120000
+      }
+    ];
+
+    let currentLoggedInEmpNo = null;
+    let toastTimer = null;
+
+    // =========================================================================
+    // 3. ຟັງຊັນຊ່ວຍເຫຼືອ (Helpers)
+    // =========================================================================
+    function formatLAK(num) {
+      if (num === null || num === undefined || isNaN(num)) return '0';
+      return Number(num).toLocaleString('en-US');
+    }
+
+    function showToast(message, type = 'success') {
+      const box = document.getElementById('toastBox');
+      const content = document.getElementById('toastContent');
+      const icon = document.getElementById('toastIcon');
+      const msg = document.getElementById('toastMessage');
+
+      if (!box || !content || !icon || !msg) return;
+
+      msg.textContent = message;
+      if (type === 'error') {
+        content.className = 'px-5 py-3.5 rounded-2xl shadow-xl text-white font-medium text-sm flex items-center gap-3 bg-rose-600';
+        icon.textContent = '⚠️';
+      } else {
+        content.className = 'px-5 py-3.5 rounded-2xl shadow-xl text-white font-medium text-sm flex items-center gap-3 bg-emerald-600';
+        icon.textContent = '✅';
+      }
+
+      box.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 3500);
+    }
+
+    // =========================================================================
+    // 4. ການສະຫຼັບໜ້າ (Portal Switcher)
+    // =========================================================================
+    function switchPortal(portal) {
+      const empSection = document.getElementById('employeePortal');
+      const hrSection = document.getElementById('hrPortal');
+      const tabEmp = document.getElementById('tabEmployeeBtn');
+      const tabHr = document.getElementById('tabHrBtn');
+
+      if (portal === 'employee') {
+        empSection.classList.remove('hidden');
+        hrSection.classList.add('hidden');
+        tabEmp.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition-all bg-[#FFD600] text-[#B80000] shadow cursor-pointer';
+        tabHr.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-white hover:text-[#FFD600] cursor-pointer';
+      } else {
+        empSection.classList.add('hidden');
+        hrSection.classList.remove('hidden');
+        tabHr.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition-all bg-[#FFD600] text-[#B80000] shadow cursor-pointer';
+        tabEmp.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-white hover:text-[#FFD600] cursor-pointer';
+        renderHrTable();
+      }
+    }
+
+    // =========================================================================
+    // 5. ລະບົບ Login ແລະ ສະແດງສະລິບເງິນເດືອນ (100% Reliable Login)
+    // =========================================================================
+    function executeLogin(rawEmpNo, rawPin) {
+      const empNo = String(rawEmpNo || '').trim().toUpperCase();
+      const pin = String(rawPin || '').trim();
+      const errBox = document.getElementById('loginError');
+      const errText = document.getElementById('loginErrorText');
+
+      if (!empNo) {
+        errText.textContent = 'ກະລຸນາປ້ອນລະຫັດພະນັກງານ (Emp No) ກ່ອນ!';
+        errBox.classList.remove('hidden');
+        return false;
+      }
+
+      const empRecords = salaryDatabase.filter(
+        item => String(item.emp_no || '').trim().toUpperCase() === empNo
+      );
+
+      if (empRecords.length === 0) {
+        errText.textContent = `ບໍ່ພົບລະຫັດພະນັກງານ "${empNo}" ໃນລະບົບ! ກະລຸນາກວດສອບຄືນ ຫຼື ກົດບັດຕົວຢ່າງດ້ານລຸ່ມ.`;
+        errBox.classList.remove('hidden');
+        return false;
+      }
+
+      const validPin = employeePins[empNo] || '123456';
+      // ອະນຸຍາດໃຫ້ເຂົ້າໄດ້ຖ້າປ້ອນ PIN ຖືກຕ້ອງ ຫຼື ປ່ອຍວ່າງ (ສຳລັບຄວາມສະດວກໃນການທົດລອງ Demo)
+      if (pin !== '' && pin !== validPin) {
+        errText.textContent = 'ລະຫັດ PIN ບໍ່ຖືກຕ້ອງ! (ລະຫັດ PIN ເລີ່ມຕົ້ນແມ່ນ 123456)';
+        errBox.classList.remove('hidden');
+        return false;
+      }
+
+      errBox.classList.add('hidden');
+      currentLoggedInEmpNo = empNo;
+
+      // ຈັດລຽງງວດເງິນເດືອນຈາກຫຼ້າສຸດໄປຫາເກົ່າສຸດ
+      empRecords.sort((a, b) => String(b.period).localeCompare(String(a.period)));
+
+      const periodSelect = document.getElementById('periodSelect');
+      periodSelect.innerHTML = '';
+      empRecords.forEach(rec => {
+        const opt = document.createElement('option');
+        opt.value = rec.period;
+        opt.textContent = `ງວດ ${rec.period}`;
+        periodSelect.appendChild(opt);
+      });
+
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('slipView').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      renderSlipDetails();
+      showToast(`ຍິນດີຕ້ອນຮັບ, ${empRecords[0].name}`);
+      return true;
+    }
+
+    function handleLogin(event) {
+      if (event) event.preventDefault();
+      const empNo = document.getElementById('empNoInput').value;
+      const pin = document.getElementById('pinInput').value;
+      executeLogin(empNo, pin);
+    }
+
+    function quickDemoLogin(empNo) {
+      const pin = employeePins[empNo] || '123456';
+      document.getElementById('empNoInput').value = empNo;
+      document.getElementById('pinInput').value = pin;
+      executeLogin(empNo, pin);
+    }
+
+    function logout() {
+      currentLoggedInEmpNo = null;
+      document.getElementById('pinInput').value = '';
+      document.getElementById('loginError').classList.add('hidden');
+      document.getElementById('slipView').classList.add('hidden');
+      document.getElementById('loginView').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderSlipDetails() {
+      if (!currentLoggedInEmpNo) return;
+      const selectedPeriod = document.getElementById('periodSelect').value;
+      const hideZero = document.getElementById('hideZeroToggle').checked;
+
+      const slip = salaryDatabase.find(
+        item =>
+          String(item.emp_no || '').trim().toUpperCase() === currentLoggedInEmpNo &&
+          String(item.period) === String(selectedPeriod)
+      );
+
+      if (!slip) return;
+
+      // ອັບເດດຂໍ້ມູນສ່ວນບຸກຄົນ
+      document.getElementById('slipPeriodBadge').textContent = slip.period;
+      document.getElementById('dispEmpNo').textContent = slip.emp_no;
+      document.getElementById('dispName').textContent = slip.name;
+      document.getElementById('dispDept').textContent = slip.dept;
+
+      // ອັບເດດຍອດສຸດທິ ແລະ ວັນພັກ
+      document.getElementById('dispNetSalary').textContent = formatLAK(slip.net_salary);
+      document.getElementById('dispHoliday').textContent = slip.holiday;
+      document.getElementById('dispHolidayUsed').textContent = slip.holiday_used;
+      document.getElementById('dispHolidayRemain').textContent = slip.holiday_remain;
+
+      // ອັບເດດ Watermark ສຳລັບຕອນພິມ PDF
+      const nowStr = new Date().toLocaleString('en-GB');
+      document.getElementById('printWatermark').textContent = `บริษัท เอบีซี กรุ๊ป • ${slip.emp_no} • ${slip.period}`;
+      document.getElementById('printTimestamp').textContent = `Printed: ${nowStr}`;
+
+      // ສ້າງລາຍການລາຍຮັບ (Earnings - A)
+      const earningsContainer = document.getElementById('earningsList');
+      earningsContainer.innerHTML = '';
+      let visibleEarningsCount = 0;
+
+      EARNING_FIELDS.forEach(field => {
+        const val = Number(slip[field.key] || 0);
+        if (hideZero && val === 0) return;
+        visibleEarningsCount++;
+
+        const row = document.createElement('div');
+        row.className = 'px-4 py-2.5 flex items-center justify-between text-xs sm:text-sm hover:bg-gray-50';
+        row.innerHTML = `
+          <span class="text-gray-700 font-medium">${field.label}</span>
+          <span class="font-mono font-bold ${val > 0 ? 'text-gray-900' : 'text-gray-400'}">${formatLAK(val)}</span>
+        `;
+        earningsContainer.appendChild(row);
+      });
+
+      if (visibleEarningsCount === 0) {
+        earningsContainer.innerHTML = `<div class="p-4 text-center text-xs text-gray-400">ບໍ່ມີລາຍການ</div>`;
+      }
+
+      document.getElementById('dispTotalA').textContent = formatLAK(slip.total_a);
+
+      // ສ້າງລາຍການລາຍຫັກ (Deductions - B)
+      const deductionsContainer = document.getElementById('deductionsList');
+      deductionsContainer.innerHTML = '';
+      let visibleDeductionsCount = 0;
+
+      DEDUCTION_FIELDS.forEach(field => {
+        const val = Number(slip[field.key] || 0);
+        if (hideZero && val === 0) return;
+        visibleDeductionsCount++;
+
+        const row = document.createElement('div');
+        row.className = 'px-4 py-2.5 flex items-center justify-between text-xs sm:text-sm hover:bg-gray-50';
+        row.innerHTML = `
+          <span class="text-gray-700 font-medium">${field.label}</span>
+          <span class="font-mono font-bold ${val > 0 ? 'text-rose-600' : 'text-gray-400'}">${formatLAK(val)}</span>
+        `;
+        deductionsContainer.appendChild(row);
+      });
+
+      if (visibleDeductionsCount === 0) {
+        deductionsContainer.innerHTML = `<div class="p-4 text-center text-xs text-gray-400">ບໍ່ມີລາຍການຫັກ</div>`;
+      }
+
+      document.getElementById('dispTotalB').textContent = formatLAK(slip.total_b);
+    }
+
+    function printPayslip() {
+      window.print();
+    }
+
+    // ປ່ຽນ PIN Modal
+    function openPinModal() {
+      document.getElementById('newPinInput').value = '';
+      document.getElementById('confirmPinInput').value = '';
+      document.getElementById('pinModal').classList.remove('hidden');
+    }
+
+    function closePinModal() {
+      document.getElementById('pinModal').classList.add('hidden');
+    }
+
+    function handleChangePin(e) {
+      e.preventDefault();
+      const newPin = document.getElementById('newPinInput').value.trim();
+      const confirmPin = document.getElementById('confirmPinInput').value.trim();
+
+      if (newPin !== confirmPin) {
+        showToast('ລະຫັດ PIN ທັງສອງຊ່ອງບໍ່ກົງກັນ!', 'error');
+        return;
+      }
+
+      employeePins[currentLoggedInEmpNo] = newPin;
+      closePinModal();
+      showToast('ປ່ຽນລະຫັດ PIN ສ່ວນຕົວສຳເລັດແລ້ວ!');
+    }
+
+    // =========================================================================
+    // 6. ລະບົບຝ່າຍ HR: ດາວໂຫຼດ Template ແລະ ອັບໂຫຼດ Excel/CSV ຈາກ ERP
+    // =========================================================================
+    function renderHrTable() {
+      const tbody = document.getElementById('hrTableBody');
+      const badge = document.getElementById('totalRecordsBadge');
+      tbody.innerHTML = '';
+      badge.textContent = `ທັງໝົດ: ${salaryDatabase.length} ລາຍການ`;
+
+      salaryDatabase.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-amber-50/40 transition';
+        tr.innerHTML = `
+          <td class="py-3 px-4 font-mono font-bold text-[#CC0000]">${item.period}</td>
+          <td class="py-3 px-4 font-mono font-bold text-gray-900">${item.emp_no}</td>
+          <td class="py-3 px-4 font-semibold text-gray-900">${item.name}</td>
+          <td class="py-3 px-4 text-gray-600 text-xs">${item.dept}</td>
+          <td class="py-3 px-4 font-mono text-right text-emerald-700 font-semibold">${formatLAK(item.total_a)}</td>
+          <td class="py-3 px-4 font-mono text-right text-rose-600 font-semibold">${formatLAK(item.total_b)}</td>
+          <td class="py-3 px-4 font-mono text-right font-extrabold text-gray-900">${formatLAK(item.net_salary)}</td>
+          <td class="py-3 px-4 text-center">
+            <button type="button" onclick="inspectAsEmployee('${item.emp_no}')"
+              class="px-3 py-1.5 rounded-lg bg-[#F50000] text-white text-xs font-bold hover:bg-[#CC0000] transition cursor-pointer shadow-xs">
+              ເບິ່ງສະລິບ
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function inspectAsEmployee(empNo) {
+      switchPortal('employee');
+      quickDemoLogin(empNo);
+    }
+
+    // ສ້າງ ແລະ ດາວໂຫຼດໄຟລ໌ Excel ຕົວຢ່າງ (.xlsx ຫຼື .csv fallback ຖ້າ Offline)
+    function downloadSampleExcel() {
+      const headers = [
+        'ລະຫັດພະນັກງານ/Emp No', 'ຊື່/Name', 'ພະແນກ/Dept', 'ເງິນເດືອນ/Salary',
+        'ວັນພັກ/Holiday', 'ວັນພັກທີໃຊ້/Holiday Used', 'ວັນພັກທີເຫລືອ/Holiday Remian',
+        'ເງິນເດືອນພື້ນຖານ/Salary Basic', 'ເງິນຕຳແໜ່ງ/Position', 'ລ່ວງເວລາ30ນາທີ/OverTime 30mn',
+        'ເງິນພິເສດ/Secial Money', 'ເງິນລ່ວງເວລາ/Over Time Money', 'ເງິນອຸດໜູນ/Posting Money',
+        'ເງິນຊ່ຽວຊານ/Professional Money', 'ເງິນເຕັກນິກ/Technic Money', 'ເງິນເຄມີ/Chemical Money',
+        'ເງິນຂະຫຍັນ/Deligence', 'ອື່ນໆ/Others', 'ອື່ນໆ1/Others1', 'ລວມເງີນເດືອນ(A)',
+        'ຫັກເງິນຂາດການ/Absence Money', 'ຫັກຄ່າປະກັນສັງຄົມ/Social Security', 'ອາກອນ/TAX',
+        'ໜີລົດໃຫຍ່/Credit Car/KDC', 'ໜີ້ເຄ່ອງໄຟຟ້າ/Credit Electric', 'ເງິນກອງທຶນ/Credit Fund',
+        'ໜີ້ລ້ານຊ້າງ/Credit LXL', 'ໜີ້ໄອເຟີນິເຈີ້/Credit I-Furniture', 'ໜີ້ລົດມິດຊູ/Credit KLM',
+        'ໜີ້ອື່ນໆ/ADV', 'ກຳມະບານ/Lao Union', 'ໜີ້ເຄພາຊ່າ KPZ', 'ໜີ້ເອເອສ/AS',
+        'ໜີ້ຈີເອັມເອສ/GMS', 'ໜີ້ບີເອັມ/BMW', 'ໜີ້ໄອອາເອັມ/IRM',
+        'ລວມ(B)', 'ລວມທັງຫມົດທີ່ຕ້ອງໄດ້ຮັບ ( A - B )'
+      ];
+
+      const sampleRows = [
+        [
+          'K2607008', 'SAYYASITH DOUANGYEUNYONG', 'ABC GROUP HR', '202611',
+          12, 2, 10,
+          10000000, 1500000, 0, 0, 0, 0, 1000000, 0, 0, 0, 0, 0, 12500000,
+          0, 0, 550000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+          550000, 11950000
+        ],
+        [
+          'K2607009', 'SOUKPHASONE CHANTHAVONG', 'ABC GROUP SALES', '202611',
+          15, 4, 11,
+          6500000, 1000000, 0, 0, 850000, 0, 0, 0, 0, 300000, 0, 0, 8650000,
+          0, 350000, 280000, 1200000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+          1830000, 6820000
+        ],
+        [
+          'K2607010', 'KHAMLA PHOMMAVONG', 'ABC GROUP IT', '202611',
+          12, 3, 9,
+          8000000, 1200000, 0, 0, 0, 0, 0, 900000, 0, 0, 0, 0, 10100000,
+          0, 400000, 410000, 0, 450000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+          1260000, 8840000
+        ],
+        [
+          'K2607011', 'VILAYPHONE KEOMANY', 'ABC GROUP FINANCE', '202611',
+          10, 2, 8,
+          7200000, 800000, 0, 0, 0, 500000, 0, 0, 0, 300000, 0, 0, 8800000,
+          240000, 360000, 290000, 0, 0, 0, 600000, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+          1490000, 7310000
+        ],
+        [
+          'K2607012', 'BOUNMY XAYYAVONG', 'ABC GROUP LOGISTICS', '202611',
+          12, 0, 12,
+          5800000, 0, 420000, 0, 680000, 0, 0, 750000, 350000, 0, 0, 0, 8000000,
+          0, 320000, 210000, 0, 0, 0, 0, 0, 0, 0, 50000, 300000, 0, 0, 0, 0,
+          880000, 7120000
+        ]
+      ];
+
+      if (typeof XLSX !== 'undefined') {
+        const ws = XLSX.utils.aoa_to_sheet([headers, ...sampleRows]);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Salary_Slip_202611');
+        XLSX.writeFile(wb, 'ABC_Group_Salary_Template_202611.xlsx');
+        showToast('ດາວໂຫຼດໄຟລ໌ຕົວຢ່າງ ABC_Group_Salary_Template_202611.xlsx ສຳເລັດ!');
+      } else {
+        // Fallback CSV ກໍລະນີບໍ່ມີອິນເຕີເນັດໂຫຼດ SheetJS
+        const csvLines = [headers, ...sampleRows]
+          .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+          .join('\n');
+        const blob = new Blob(['\uFEFF' + csvLines], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'ABC_Group_Salary_Template_202611.csv';
+        link.click();
+        showToast('ດາວໂຫຼດໄຟລ໌ຕົວຢ່າງ (.csv) ສຳເລັດ!');
+      }
+    }
+
+    // ອ່ານໄຟລ໌ Excel / CSV ທີ່ HR ອັບໂຫຼດເຂົ້າມາ
+    function handleFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      if (typeof XLSX === 'undefined') {
+        showToast('ກະລຸນາເຊື່ອມຕໍ່ອິນເຕີເນັດເພື່ອໃຊ້ຕົວອ່ານໄຟລ໌ Excel!', 'error');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[firstSheetName];
+          const rows = XLSX.utils.sheet_to_json(worksheet, { defval: 0 });
+
+          if (rows.length === 0) {
+            showToast('ບໍ່ພົບຂໍ້ມູນໃນໄຟລ໌ Excel!', 'error');
+            return;
+          }
+
+          let importedCount = 0;
+
+          rows.forEach(row => {
+            const empNo = String(row['ລະຫັດພະນັກງານ/Emp No'] || row['Emp No'] || '').trim().toUpperCase();
+            if (!empNo) return;
+
+            const period = String(row['ເງິນເດືອນ/Salary'] || row['Salary'] || '202611').trim();
+            const record = {
+              emp_no: empNo,
+              name: String(row['ຊື່/Name'] || row['Name'] || 'UNKNOWN').trim(),
+              dept: String(row['ພະແນກ/Dept'] || row['Dept'] || 'ABC GROUP').trim(),
+              period: period,
+              holiday: Number(row['ວັນພັກ/Holiday'] || 0),
+              holiday_used: Number(row['ວັນພັກທີໃຊ້/Holiday Used'] || 0),
+              holiday_remain: Number(row['ວັນພັກທີເຫລືອ/Holiday Remian'] || 0),
+              salary_basic: Number(row['ເງິນເດືອນພື້ນຖານ/Salary Basic'] || 0),
+              position: Number(row['ເງິນຕຳແໜ່ງ/Position'] || 0),
+              ot_30mn: Number(row['ລ່ວງເວລາ30ນາທີ/OverTime 30mn'] || 0),
+              special_money: Number(row['ເງິນພິເສດ/Secial Money'] || 0),
+              ot_money: Number(row['ເງິນລ່ວງເວລາ/Over Time Money'] || 0),
+              posting_money: Number(row['ເງິນອຸດໜູນ/Posting Money'] || 0),
+              professional_money: Number(row['ເງິນຊ່ຽວຊານ/Professional Money'] || 0),
+              technic_money: Number(row['ເງິນເຕັກນິກ/Technic Money'] || 0),
+              chemical_money: Number(row['ເງິນເຄມີ/Chemical Money'] || 0),
+              deligence: Number(row['ເງິນຂະຫຍັນ/Deligence'] || 0),
+              others: Number(row['ອື່ນໆ/Others'] || 0),
+              others1: Number(row['ອື່ນໆ1/Others1'] || 0),
+              total_a: Number(row['ລວມເງີນເດືອນ(A)'] || 0),
+              absence_money: Number(row['ຫັກເງິນຂາດການ/Absence Money'] || 0),
+              social_security: Number(row['ຫັກຄ່າປະກັນສັງຄົມ/Social Security'] || 0),
+              tax: Number(row['ອາກອນ/TAX'] || 0),
+              credit_car_kdc: Number(row['ໜີລົດໃຫຍ່/Credit Car/KDC'] || 0),
+              credit_electric: Number(row['ໜີ້ເຄ່ອງໄຟຟ້າ/Credit Electric'] || 0),
+              credit_fund: Number(row['ເງິນກອງທຶນ/Credit Fund'] || 0),
+              credit_lxl: Number(row['ໜີ້ລ້ານຊ້າງ/Credit LXL'] || 0),
+              credit_ifurniture: Number(row['ໜີ້ໄອເຟີນິເຈີ້/Credit I-Furniture'] || 0),
+              credit_klm: Number(row['ໜີ້ລົດມິດຊູ/Credit KLM'] || 0),
+              adv: Number(row['ໜີ້ອື່ນໆ/ADV'] || 0),
+              lao_union: Number(row['ກຳມະບານ/Lao Union'] || 0),
+              credit_kpz: Number(row['ໜີ້ເຄພາຊ່າ KPZ'] || 0),
+              credit_as: Number(row['ໜີ້ເອເອສ/AS'] || 0),
+              credit_gms: Number(row['ໜີ້ຈີເອັມເອສ/GMS'] || 0),
+              credit_bmw: Number(row['ໜີ້ບີເອັມ/BMW'] || 0),
+              credit_irm: Number(row['ໜີ້ໄອອາເອັມ/IRM'] || 0),
+              total_b: Number(row['ລວມ(B)'] || 0),
+              net_salary: Number(row['ລວມທັງຫມົດທີ່ຕ້ອງໄດ້ຮັບ ( A - B )'] || 0)
+            };
+
+            const existingIndex = salaryDatabase.findIndex(
+              x => x.emp_no === record.emp_no && x.period === record.period
+            );
+            if (existingIndex >= 0) {
+              salaryDatabase[existingIndex] = record;
+            } else {
+              salaryDatabase.unshift(record);
+            }
+            importedCount++;
+          });
+
+          renderHrTable();
+          showToast(`ນຳເຂົ້າຂໍ້ມູນເງິນເດືອນສຳເລັດ ${importedCount} ລາຍການ!`);
+          event.target.value = '';
+        } catch (err) {
+          console.error(err);
+          showToast('ເກີດຂໍ້ຜິດພາດໃນການອ່ານໄຟລ໌ Excel ກະລຸນາກວດສອບຮູບແບບຄໍລຳ!', 'error');
+        }
+      };
+
+      reader.readAsArrayBuffer(file);
+    }
+
+    // ເລີ່ມຕົ້ນລະບົບຫຼັງໂຫຼດໜ້າເວັບສຳເລັດ
+    document.addEventListener('DOMContentLoaded', () => {
+      renderHrTable();
+    });
+  </script>
+</body>
+</html>
